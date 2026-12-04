@@ -106,9 +106,6 @@ export default function Login() {
               </div>
             </div>
 
-            <button className="login-recuperar" type="button" disabled>
-              Esqueci minha senha
-            </button>
             {erro && <p className="erro-formulario" role="alert">{erro}</p>}
             <button className="botao login-enviar" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
 

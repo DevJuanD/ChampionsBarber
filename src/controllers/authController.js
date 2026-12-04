@@ -5,7 +5,7 @@ const auth = criarAuthService();
 
 async function cadastrar(req, res) {
   await auth.cadastrar(req.body || {});
-  res.status(202).json({ mensagem: 'Solicitação de cadastro recebida.' });
+  res.status(202).json({ mensagem: 'Você já pode entrar com o telefone e a senha informados. Se já tinha uma conta, use sua senha anterior.' });
 }
 
 async function entrar(req, res) {

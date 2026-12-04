@@ -35,7 +35,7 @@ function protegerEscrita(req, res, next) {
   const origem = req.get('Origin');
   const permitidas = process.env.APP_ORIGINS
     ? process.env.APP_ORIGINS.split(',').map((valor) => valor.trim())
-    : process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+    : process.env.NODE_ENV === 'production' ? [process.env.RENDER_EXTERNAL_URL].filter(Boolean) : ['http://localhost:5173', 'http://127.0.0.1:5173'];
   if (origem && !permitidas.includes(origem)) return res.status(403).json({ mensagem: 'Origem não autorizada.' });
   if (!req.is('application/json')) return res.status(415).json({ mensagem: 'Envie os dados em JSON.' });
   next();

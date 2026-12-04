@@ -77,7 +77,7 @@ export default function Cadastro() {
           <h1>Crie sua conta<span>.</span></h1>
           <p className="login-descricao">Preencha seus dados para começar.<br />O e-mail é opcional.</p>
 
-          {mensagem ? <div className="cadastro-recebido" role="status"><h2>{mensagem}</h2><a href="/login">Ir para entrar</a></div> : (
+          {mensagem ? <div className="cadastro-recebido" role="status"><h2>Pronto para entrar</h2><p>{mensagem}</p><a href="/login">Entrar na minha conta</a></div> : (
           <form className="formulario-login" onSubmit={criarConta} onChange={limparErro} aria-busy={enviando}>
             <div className="campo-login">
               <label htmlFor="nome">Nome completo</label>

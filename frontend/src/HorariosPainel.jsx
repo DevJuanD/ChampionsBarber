@@ -62,7 +62,7 @@ export default function HorariosPainel() {
         </div>)}
         <button type="button" disabled={periodos.length >= 6} onClick={() => setPeriodos([...periodos, { hora_inicio: '', hora_fim: '' }])}>Adicionar período</button>
       </fieldset>
-      <p role="status">{diasSelecionados.length} dia(s) selecionado(s), com {periodos.length} período(s) por dia.</p>
+      <p role="status">{diasSelecionados.length} {diasSelecionados.length === 1 ? 'dia selecionado' : 'dias selecionados'}, com {periodos.length} {periodos.length === 1 ? 'período' : 'períodos'} por dia.</p>
       <div className="servico-acoes"><button className="botao" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar horários'}</button><button type="button" disabled={salvando} onClick={() => setFormulario(false)}>Cancelar</button></div>
     </form>}
     {carregando ? <p role="status">Carregando horários…</p> : <HorariosConsulta horarios={horarios} profissionais={profissionais} />}

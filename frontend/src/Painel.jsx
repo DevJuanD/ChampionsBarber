@@ -9,6 +9,7 @@ import AgendamentosCliente from './AgendamentosCliente';
 import AgendaEquipe from './AgendaEquipe';
 import UsuariosEquipe from './UsuariosEquipe';
 import BloqueiosPainel from './BloqueiosPainel';
+import SistemaPainel from './SistemaPainel';
 import { modulosPermitidos, nomesPapeis } from './painelConfig';
 
 function DadosConta({ usuario }) {
@@ -19,7 +20,7 @@ function DadosConta({ usuario }) {
         <div><dt>Nome</dt><dd>{usuario.nome || 'Não informado'}</dd></div>
         <div><dt>Telefone</dt><dd>{usuario.telefone}</dd></div>
         <div><dt>E-mail</dt><dd>{usuario.email || 'Não informado'}</dd></div>
-        <div><dt>Perfis de acesso</dt><dd>{usuario.papeis.map((papel) => nomesPapeis[papel] || papel).join(', ') || 'Sem papel atribuído'}</dd></div>
+        <div><dt>Perfis de acesso</dt><dd>{usuario.papeis.map((papel) => nomesPapeis[papel] || papel).join(', ') || 'Sem perfil de acesso'}</dd></div>
       </dl>
     </section>
   );
@@ -153,7 +154,8 @@ export default function Painel() {
             {modulo.id === 'agenda' && <AgendaEquipe usuario={usuario} />}
             {modulo.id === 'usuarios' && <UsuariosEquipe />}
             {modulo.id === 'bloqueios' && <BloqueiosPainel usuario={usuario} />}
-            {!['inicio', 'conta', 'servicos', 'profissionais', 'horarios', 'clientes', 'agendamentos', 'agenda', 'usuarios', 'bloqueios'].includes(modulo.id) && <EstruturaModulo modulo={modulo} />}
+            {['configuracoes', 'auditoria'].includes(modulo.id) && <SistemaPainel key={modulo.id} secao={modulo.id} />}
+            {!['inicio', 'conta', 'servicos', 'profissionais', 'horarios', 'clientes', 'agendamentos', 'agenda', 'usuarios', 'bloqueios', 'configuracoes', 'auditoria'].includes(modulo.id) && <EstruturaModulo modulo={modulo} />}
           </>}
         </main>
         <footer className="painel-rodape"><span>Champions Barbearia</span><span>Seu estilo. Sua identidade.</span></footer>

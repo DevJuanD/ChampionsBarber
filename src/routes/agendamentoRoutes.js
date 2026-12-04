@@ -23,4 +23,5 @@ router.get('/', async (req, res) => {
     orderBy: { inicio_em: 'desc' }, take: 30 }));
 });
 router.post('/', async (req, res) => { res.status(201).json(await service.agendar(req.body || {}, req.usuario.cd_cliente)); });
+router.post('/:id/cancelar', async (req, res) => { await service.cancelar(req.params.id, req.usuario); res.status(204).end(); });
 module.exports = router;

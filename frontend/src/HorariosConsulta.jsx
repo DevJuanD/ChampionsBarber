@@ -36,7 +36,7 @@ export default function HorariosConsulta({ horarios, profissionais }) {
       <button type="button" aria-pressed={aba === 'equipe'} onClick={() => setAba('equipe')}>Profissionais <span>{equipe.size}</span></button>
     </div>
     {aba === 'barbearia' ? <section aria-labelledby="titulo-semana">
-      <div className="horarios-secao-titulo"><div><h3 id="titulo-semana">Semana de funcionamento</h3><p>Todos os períodos do dia, no mesmo lugar.</p></div><span className="horarios-legenda">Horário local</span></div>
+      <div className="horarios-secao-titulo"><div><h3 id="titulo-semana">Semana de funcionamento</h3></div><span className="horarios-legenda">Horário local</span></div>
       <Semana periodos={horarios.funcionamento} />
     </section> : <section aria-labelledby="titulo-equipe">
       <div className="horarios-secao-titulo"><div><h3 id="titulo-equipe">Jornadas da equipe</h3><p>Selecione um profissional para consultar a semana.</p></div></div>

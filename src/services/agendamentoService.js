@@ -62,6 +62,21 @@ async function disponibilidade(db, dados, cd_cliente) {
 function criarAgendamentoService(db = prisma) {
   return {
     async horarios(dados, cd_cliente) { return (await disponibilidade(db, dados, cd_cliente)).horarios; },
+    async cancelar(id, usuario) {
+      const cd_agendamento = Number(id);
+      if (!Number.isSafeInteger(cd_agendamento) || cd_agendamento <= 0) throw erro(400, 'Agendamento inválido.');
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT cd_agendamento FROM agendamento WHERE cd_agendamento = ${cd_agendamento} FOR UPDATE`;
+        const registro = await tx.agendamento.findFirst({ where: { cd_agendamento, cd_cliente: usuario.cd_cliente } });
+        if (!registro) throw erro(404, 'Agendamento não encontrado.');
+        if (!['PENDENTE', 'CONFIRMADO'].includes(registro.status)) throw erro(409, 'Este agendamento não pode mais ser cancelado.');
+        const config = await tx.configuracao.findFirst();
+        const prazo = config?.antecedencia_cancelamento_minutos ?? 120;
+        if (registro.inicio_em.getTime() <= Date.now() + prazo * 60000) throw erro(409, `O cancelamento deve ocorrer com pelo menos ${prazo} minutos de antecedência. Entre em contato com a barbearia.`);
+        await tx.agendamento.update({ where: { cd_agendamento }, data: { status: 'CANCELADO', cancelado_por: usuario.cd_usuario, cancelado_em: new Date(), motivo_cancelamento: 'Cancelado pelo cliente' } });
+        await tx.auditoria.create({ data: { cd_usuario: usuario.cd_usuario, operacao: 'CANCELAR', entidade: 'agendamento', cd_registro: cd_agendamento, valor_anterior: { status: registro.status }, valor_novo: { status: 'CANCELADO' }, justificativa: 'Cancelado pelo cliente' } });
+      });
+    },
     async agendar(dados, cd_cliente, contexto = {}) {
       const consulta = validarConsulta(dados);
       if (typeof dados.hora !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dados.hora)) throw erro(400, 'Selecione um horário disponível.');

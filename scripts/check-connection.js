@@ -1,5 +1,6 @@
 require('dotenv').config({ quiet: true });
 const { PrismaClient } = require('@prisma/client');
+const { normalizarUrlBanco } = require('../src/config/database');
 
 function erroConfiguracao(mensagem) {
   return Object.assign(new Error(mensagem), { configuracao: true });
@@ -14,7 +15,7 @@ async function verificarConexao(nome, valor) {
     throw erroConfiguracao(`${nome} deve ser uma conexão PostgreSQL, não uma URL de API.`);
   }
 
-  const client = new PrismaClient({ datasources: { db: { url: valor } } });
+  const client = new PrismaClient({ datasources: { db: { url: normalizarUrlBanco(valor) } } });
   try {
     const [resultado] = await client.$transaction(async (tx) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;

@@ -76,9 +76,7 @@ function usuarioPublico(usuario) {
   };
 }
 
-function contaAtiva(usuario) {
-  return usuario?.status === 'ATIVO' && Boolean(usuario.telefone_verificado_em);
-}
+function contaAtiva(usuario) { return usuario?.status === 'ATIVO'; }
 
 function criarAuthService(db = prisma) {
   return {
@@ -96,11 +94,11 @@ function criarAuthService(db = prisma) {
       const senha_hash = await argon2.hash(dados.senha, opcoesSenha);
       try {
         await db.$transaction(async (tx) => {
-          const papel = await tx.papel.findUnique({ where: { codigo: 'CLIENTE' } });
+          const papel = await tx.papel.upsert({ where: { codigo: 'CLIENTE' }, update: {}, create: { codigo: 'CLIENTE', nome: 'Cliente' } });
           if (!papel?.ativo) throw erroAuth(503, 'Não foi possível concluir o cadastro.');
           await tx.usuario.create({
             data: {
-              telefone, email, senha_hash, status: 'PENDENTE',
+              telefone, email, senha_hash, status: 'ATIVO',
               cliente: { create: { nome_completo: nome, telefone_contato: telefone, email_contato: email } },
               papeis: { create: { cd_papel: papel.cd_papel } },
             },
@@ -127,6 +125,10 @@ function criarAuthService(db = prisma) {
         await tx.$queryRaw`SELECT cd_usuario FROM usuario WHERE cd_usuario = ${usuario.cd_usuario} FOR UPDATE`;
         const atual = await tx.usuario.findUnique({ where: { cd_usuario: usuario.cd_usuario }, select: { ...camposUsuario, senha_hash: true } });
         if (atual?.senha_hash !== usuario.senha_hash) throw erroAuth(401, 'Telefone ou senha incorretos.');
+        if (atual.status === 'PENDENTE' && atual.papeis.length && atual.papeis.every((vinculo) => vinculo.papel.codigo === 'CLIENTE')) {
+          await tx.usuario.update({ where: { cd_usuario: atual.cd_usuario }, data: { status: 'ATIVO' } });
+          atual.status = 'ATIVO';
+        }
         if (!contaAtiva(atual)) throw erroAuth(403, atual.status === 'PENDENTE'
           ? 'Confirme seu telefone para acessar sua conta.' : 'Esta conta não pode acessar o sistema.');
         const token = randomBytes(32).toString('hex');

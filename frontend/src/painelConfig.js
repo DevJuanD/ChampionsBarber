@@ -20,6 +20,7 @@ export const modulosPainel = [
 export function modulosPermitidos(usuario) {
   const admin = usuario.papeis.includes('ADMINISTRADOR');
   return modulosPainel.filter((modulo) => {
+    if (['encaixes', 'notificacoes'].includes(modulo.id)) return false;
     if (['inicio', 'conta'].includes(modulo.id)) return true;
     if (modulo.id === 'agendamentos') return !admin && usuario.papeis.includes('CLIENTE');
     if (admin) return true;

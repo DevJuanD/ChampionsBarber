@@ -483,3 +483,4 @@ footer { border-top: 1px solid #ffffff18; background: #0d0e0e; }
 .equipe-resumo-permissoes span { padding: 5px 10px; background: #edf3e6; border-radius: 6px; color: #344e32; font-size: 12px; }
 .equipe-permissoes input { accent-color: #17251e; }
 @media (max-width: 600px) { .equipe-escopos { grid-template-columns: 1fr; } }
+.reserva-cancelar { min-height: 44px; padding: 8px 12px; border: 1px solid #e8c8c2; color: #99342a; border-radius: 6px; background: #fff; font-size: 13px; }

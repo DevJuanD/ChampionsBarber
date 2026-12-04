@@ -19,18 +19,14 @@ async function main() {
       const dados = { nome: 'Teste de autenticação', telefone, email: `${randomUUID()}@example.invalid`, senha, status: 'ATIVO', papeis: ['ADMINISTRADOR'] };
       await auth.cadastrar(dados);
       const conta = await tx.usuario.findUnique({ where: { telefone }, include: { cliente: true, papeis: { include: { papel: true } } } });
-      assert.equal(conta.status, 'PENDENTE');
+      assert.equal(conta.status, 'ATIVO');
       assert.equal(conta.telefone_verificado_em, null);
       assert.equal(conta.cliente.nome_completo, dados.nome);
       assert.deepEqual(conta.papeis.map((p) => p.papel.codigo), ['CLIENTE']);
       assert.match(conta.senha_hash, /^\$argon2id\$/);
       assert.equal(await argon2.verify(conta.senha_hash, senha), true);
       await assert.rejects(auth.entrar({ telefone, senha: 'incorreta' }), { status: 401 });
-      await assert.rejects(auth.entrar({ telefone, senha }), { status: 403 });
-      console.log('OK: cadastro transacional, Argon2id, papel CLIENTE e bloqueio de conta pendente.');
-
-      // Ativação exclusiva da fixture de teste; tudo será revertido no fim.
-      await tx.usuario.update({ where: { cd_usuario: conta.cd_usuario }, data: { status: 'ATIVO', telefone_verificado_em: new Date() } });
+      console.log('OK: cadastro ativo sem SMS, Argon2id e papel exclusivo CLIENTE.');
       const primeira = await auth.entrar({ telefone, senha });
       const segunda = await auth.entrar({ telefone, senha });
       console.log('OK: login e criação de duas sessões.');

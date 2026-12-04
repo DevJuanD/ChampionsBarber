@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { consultarApi } from './api';
+import CancelarReserva from './CancelarReserva';
 
 const dinheiro = (valor) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataHora = (valor) => new Date(valor).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -84,6 +85,6 @@ export default function AgendamentosCliente() {
       <div className="servico-acoes"><button className="botao" disabled={!hora || salvando || buscando}>{salvando ? 'Agendando…' : 'Confirmar agendamento'}</button><button type="button" disabled={salvando} onClick={() => setFormulario(false)}>Cancelar</button></div>
     </form>}
     <div className="horarios-secao-titulo agendamento-lista-titulo"><div><h3>Meus agendamentos</h3><p>Seus últimos 30 agendamentos, do mais recente ao mais antigo.</p></div></div>
-    {carregando ? <p role="status">Carregando agendamentos…</p> : !erro && (!agendamentos.length ? <div className="horarios-vazio"><strong>Você ainda não tem agendamentos</strong><p>Use Agendar horário para reservar seu atendimento.</p></div> : <ul className="agendamento-lista">{agendamentos.map((item) => <li key={item.cd_agendamento}><div><strong>{item.servico.nome}</strong><span>Com {item.profissional.nome}</span><span>{dataHora(item.inicio_em)}</span></div><div><strong>{dinheiro(item.preco_registrado)}</strong><span className="agendamento-status">{({ CONFIRMADO: 'Confirmado', PENDENTE: 'Aguardando confirmação', CANCELADO: 'Cancelado', CONCLUIDO: 'Concluído', NAO_COMPARECEU: 'Não compareceu' })[item.status] || item.status}</span></div></li>)}</ul>)}
+    {carregando ? <p role="status">Carregando agendamentos…</p> : !erro && (!agendamentos.length ? <div className="horarios-vazio"><strong>Você ainda não tem agendamentos</strong><p>Use Agendar horário para reservar seu atendimento.</p></div> : <ul className="agendamento-lista">{agendamentos.map((item) => <li key={item.cd_agendamento}><div><strong>{item.servico.nome}</strong><span>Com {item.profissional.nome}</span><span>{dataHora(item.inicio_em)}</span></div><div><strong>{dinheiro(item.preco_registrado)}</strong><span className="agendamento-status">{({ CONFIRMADO: 'Confirmado', PENDENTE: 'Aguardando confirmação', CANCELADO: 'Cancelado', CONCLUIDO: 'Concluído', NAO_COMPARECEU: 'Não compareceu' })[item.status] || item.status}</span>{['PENDENTE', 'CONFIRMADO'].includes(item.status) && new Date(item.inicio_em) > new Date() && <CancelarReserva agendamento={item} aoCancelar={() => { setSucesso('Agendamento cancelado.'); setTentativa((valor) => valor + 1); }} />}</div></li>)}</ul>)}
   </section>;
 }

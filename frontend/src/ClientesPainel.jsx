@@ -93,7 +93,7 @@ export default function ClientesPainel() {
       {resultado.paginas > 1 && <div className="horarios-paginacao"><button type="button" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</button><span>Página {pagina} de {resultado.paginas}</span><button type="button" disabled={pagina >= resultado.paginas} onClick={() => setPagina(pagina + 1)}>Próxima</button></div>}
     </>}
     <dialog ref={dialogo} className="cliente-dialogo" aria-labelledby="titulo-exclusao" aria-describedby="descricao-exclusao" onCancel={(event) => { event.preventDefault(); if (!salvando) fecharExclusao(); }}>
-      <h2 id="titulo-exclusao">Excluir cliente?</h2><p id="descricao-exclusao">O cadastro de <strong>{excluindo?.nome_completo}</strong> será removido. O acesso vinculado será desativado. Essa ação não pode ser desfeita por aqui.</p>
+      <h2 id="titulo-exclusao">Excluir cliente?</h2><p id="descricao-exclusao">O cadastro de <strong>{excluindo?.nome_completo}</strong> será removido. O acesso vinculado será desativado. Esta ação não pode ser desfeita.</p>
       {erroExclusao && <p className="erro-formulario" role="alert">{erroExclusao}</p>}
       <div className="cliente-dialogo-acoes"><button type="button" autoFocus disabled={salvando} onClick={fecharExclusao}>Cancelar</button><button className="cliente-confirmar-exclusao" type="button" disabled={salvando} onClick={excluir}>{salvando ? 'Excluindo…' : 'Excluir cliente'}</button></div>
     </dialog>
