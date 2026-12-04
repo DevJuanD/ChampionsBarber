@@ -4,7 +4,7 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "build": "prisma generate && npm --prefix frontend ci && npm --prefix frontend run build",
+    "build": "prisma generate && npm --prefix frontend ci --include=dev && npm --prefix frontend run build",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "admin:criar": "node scripts/criar-admin.js",
