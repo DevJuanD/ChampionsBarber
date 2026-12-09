@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import Seta from './Seta';
+import ReservaPublica from './ReservaPublica';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+function fotoServico(nome) {
+  const texto = nome.toLowerCase();
+  if (/sobrancelh/.test(texto)) return 'servico-sobrancelha';
+  if (/barba|barbear/.test(texto) && /corte|cabelo/.test(texto)) return 'servico-completo';
+  return /barba|barbear/.test(texto) ? 'servico-barba' : 'servico-corte';
+}
 
 export default function App() {
   const [servicos, setServicos] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [tentativa, setTentativa] = useState(0);
+  const [servicoEscolhido, setServicoEscolhido] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,7 +52,7 @@ export default function App() {
           <nav aria-label="Navegação principal">
             <a href="#inicio">Início</a>
             <a href="#servicos">Serviços</a>
-            <a className="botao pequeno" href="#servicos">Conhecer serviços <Seta /></a>
+            <a className="botao pequeno" href="#agendar">Agendar horário <Seta /></a>
             <div className="acoes-conta">
               <a className="botao-entrar" href="/login">Entrar</a>
               <a className="botao botao-cadastro" href="/cadastro">Criar conta</a>
@@ -59,7 +67,7 @@ export default function App() {
             <p className="etiqueta">ESTILO. PERSONALIDADE. CHAMPIONS.</p>
             <h1 id="titulo">Seu estilo merece<br />um corte de <em>campeão.</em></h1>
             <p className="introducao">Um novo corte. Uma nova atitude.<br />Encontre o serviço que combina com você.</p>
-            <a className="botao" href="#servicos">Explore nossos serviços <Seta /></a>
+            <a className="botao" href="#agendar">Agendar sem cadastro <Seta /></a>
             <div className="hero-rodape"><span>CHAMPIONS BARBEARIA</span><a href="#servicos">Conheça a experiência <Seta direcao="baixo" /></a></div>
           </div>
         </section>
@@ -76,17 +84,20 @@ export default function App() {
             {!carregando && !erro && servicos.length > 0 && (
               <div className="lista-servicos">
                 {servicos.map((servico, index) => (
-                  <article className="servico" key={servico.cd_servico}>
+                  <article className={`servico servico-foto ${fotoServico(servico.nome)}`} key={servico.cd_servico}>
                     <span className="numero">{String(index + 1).padStart(2, '0')}</span>
                     <h3>{servico.nome}</h3>
                     {servico.descricao && <p>{servico.descricao}</p>}
                     <div className="detalhes"><span>{servico.duracao_minutos} min</span><strong>{moeda.format(Number(servico.preco))}</strong></div>
+                    <a className="botao servico-agendar" href="#agendar" aria-label={`Agendar ${servico.nome}`} onClick={() => { setServicoEscolhido({ cd_servico: servico.cd_servico }); requestAnimationFrame(() => document.getElementById('agendar')?.focus({ preventScroll: true })); }}>Agendar serviço <Seta /></a>
                   </article>
                 ))}
               </div>
             )}
           </div>
         </section>
+
+        <ReservaPublica servicos={servicos} servicoEscolhido={servicoEscolhido} />
 
         <section className="experiencia" aria-labelledby="titulo-experiencia">
           <div className="container experiencia-grid">

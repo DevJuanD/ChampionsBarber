@@ -13,6 +13,7 @@ const agendaRoutes = require('./routes/agendaRoutes');
 const usuarioEquipeRoutes = require('./routes/usuarioEquipeRoutes');
 const bloqueioRoutes = require('./routes/bloqueioRoutes');
 const sistemaRoutes = require('./routes/sistemaRoutes');
+const reservaPublicaRoutes = require('./routes/reservaPublicaRoutes');
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/api/profissionais', profissionalRoutes);
 app.use('/api/horarios', horarioRoutes);
 app.use('/api/clientes', clienteRoutes);
 app.use('/api/agendamentos', agendamentoRoutes);
+app.use('/api/reservas-publicas', reservaPublicaRoutes);
 app.use('/api/agenda', agendaRoutes);
 app.use('/api/usuarios-equipe', usuarioEquipeRoutes);
 app.use('/api/bloqueios', bloqueioRoutes);

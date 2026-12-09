@@ -67,6 +67,7 @@ async function editarCliente(req, res, next) {
     const telefoneContato = normalizarTelefone(telefone);
     const emailContato = email?.trim().toLowerCase() || null;
     const cliente = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT cd_cliente FROM cliente WHERE cd_cliente = ${id} FOR UPDATE`;
       const atual = await tx.cliente.findUnique({ where: { cd_cliente: id } });
       if (!atual) throw erroCliente(404, 'Cliente não encontrado.');
       if (atual.cd_usuario) {
@@ -74,13 +75,18 @@ async function editarCliente(req, res, next) {
         const usuario = await tx.usuario.findUnique({ where: { cd_usuario: atual.cd_usuario } });
         const mudouContato = usuario.telefone !== telefoneContato || usuario.email !== emailContato;
         const data = { telefone: telefoneContato, email: emailContato };
-        if (usuario.deve_trocar_senha && usuario.telefone !== telefoneContato) {
-          data.senha_hash = await argon2.hash(telefoneContato.slice(3), { algorithm: argon2.Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
-        }
         await tx.usuario.update({ where: { cd_usuario: atual.cd_usuario }, data });
         if (mudouContato) await tx.sessaoUsuario.updateMany({ where: { cd_usuario: atual.cd_usuario, revogado_em: null }, data: { revogado_em: new Date() } });
       }
-      return tx.cliente.update({ where: { cd_cliente: id }, data: { nome_completo: nome.trim(), telefone_contato: telefoneContato, email_contato: emailContato }, select: selecao });
+      const data = { nome_completo: nome.trim(), telefone_contato: telefoneContato, email_contato: emailContato };
+      if (!atual.cd_usuario && await tx.agendamento.count({ where: { cd_cliente: id, origem: 'ONLINE' } })) {
+        const papel = await tx.papel.upsert({ where: { codigo: 'CLIENTE' }, update: {}, create: { codigo: 'CLIENTE', nome: 'Cliente' } });
+        if (!papel.ativo) throw erroCliente(503, 'O perfil de cliente não está disponível.');
+        const senha_hash = await argon2.hash(telefoneContato.slice(3), { algorithm: argon2.Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+        data.usuario = { create: { telefone: telefoneContato, email: emailContato, senha_hash, status: 'ATIVO',
+          telefone_verificado_em: new Date(), deve_trocar_senha: true, papeis: { create: { cd_papel: papel.cd_papel } } } };
+      }
+      return tx.cliente.update({ where: { cd_cliente: id }, data, select: selecao });
     });
     res.json(cliente);
   } catch (error) {
@@ -115,4 +121,29 @@ async function excluirCliente(req, res, next) {
   }
 }
 
-module.exports = { listarClientes, criarCliente, editarCliente, excluirCliente };
+async function redefinirSenhaCliente(req, res, next) {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ mensagem: 'Cliente inválido.' });
+  try {
+    await prisma.$transaction(async (tx) => {
+      const cliente = await tx.cliente.findUnique({ where: { cd_cliente: id } });
+      if (!cliente) throw erroCliente(404, 'Cliente não encontrado.');
+      if (!cliente.cd_usuario) throw erroCliente(409, 'Cadastro incompleto. Edite o cliente e informe o telefone para criar o acesso antes de redefinir a senha.');
+      await tx.$queryRaw`SELECT cd_usuario FROM usuario WHERE cd_usuario = ${cliente.cd_usuario} FOR UPDATE`;
+      const usuario = await tx.usuario.findUnique({ where: { cd_usuario: cliente.cd_usuario }, include: { profissional: true, papeis: { include: { papel: true } } } });
+      if (!usuario || usuario.status !== 'ATIVO') throw erroCliente(409, 'A conta do cliente não está ativa.');
+      if (usuario.profissional || usuario.papeis.some((vinculo) => vinculo.ativo && vinculo.papel.codigo !== 'CLIENTE')) {
+        throw erroCliente(409, 'Contas da equipe não podem ter a senha redefinida por aqui.');
+      }
+      const telefone = normalizarTelefone(usuario.telefone);
+      const senha_hash = await argon2.hash(telefone.slice(3), { algorithm: argon2.Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+      await tx.usuario.update({ where: { cd_usuario: usuario.cd_usuario }, data: { senha_hash, deve_trocar_senha: true } });
+      await tx.sessaoUsuario.updateMany({ where: { cd_usuario: usuario.cd_usuario, revogado_em: null }, data: { revogado_em: new Date() } });
+      await tx.auditoria.create({ data: { cd_usuario: req.usuario.cd_usuario, operacao: 'REDEFINIR_SENHA', entidade: 'USUARIO', cd_registro: usuario.cd_usuario,
+        justificativa: 'Senha inicial do cliente restaurada pelo administrador.' } });
+    });
+    res.status(204).end();
+  } catch (error) { next(error); }
+}
+
+module.exports = { listarClientes, criarCliente, editarCliente, excluirCliente, redefinirSenhaCliente };

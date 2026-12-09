@@ -52,6 +52,20 @@ test('mudança de situação respeita permissões, transições, horário e regi
   assert.equal(gravacao.data.motivo_cancelamento, 'Pedido do cliente');
 });
 
+test('impressão reúne todas as páginas mantendo os filtros e o escopo do profissional', async () => {
+  let consulta;
+  const service = criarAgendaService({ $transaction: async operacoes => Promise.all(operacoes), agendamento: {
+    count: async () => 25, findMany: async opcoes => { consulta = opcoes; return Array.from({ length: 25 }, (_, cd_agendamento) => ({ cd_agendamento })); },
+  } });
+  const resultado = await service.listar({ data: '2030-01-01', status: 'CONFIRMADO', pagina: 2 }, barbeiro, { impressao: true });
+  assert.equal(consulta.where.cd_profissional, 8); assert.equal(consulta.where.status, 'CONFIRMADO');
+  assert.equal(consulta.where.inicio_em.gte.toISOString(), '2030-01-01T03:00:00.000Z');
+  assert.equal(consulta.take, undefined); assert.equal(consulta.skip, undefined);
+  assert.equal(resultado.agendamentos.length, 25); assert.equal(resultado.paginas, 1);
+  await assert.rejects(service.listar({ data: '2030-01-01', cd_profissional: 9 }, barbeiro, { impressao: true }), { status: 403 });
+  await assert.rejects(service.listar({ data: '2030-01-01' }, { papeis: ['CLIENTE'], permissoes: {} }, { impressao: true }), { status: 403 });
+});
+
 test('HTTP: consulta, cadastro e ações da agenda exigem sessão', async () => {
   const app = require('../src/server'); const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));

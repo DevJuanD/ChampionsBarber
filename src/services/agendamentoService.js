@@ -52,7 +52,7 @@ async function disponibilidade(db, dados, cd_cliente) {
     db.jornadaProfissional.findMany({ where: { dia_semana, cd_profissional, ativo: true } }),
     db.agendamento.findMany({ where: { cd_profissional, status: { not: 'CANCELADO' }, ...faixa }, select: { inicio_em: true, fim_em: true } }),
     db.bloqueioAgenda.findMany({ where: { cd_profissional, ...faixa }, select: { inicio_em: true, fim_em: true } }),
-    db.agendamento.findMany({ where: { cd_cliente, status: { not: 'CANCELADO' }, ...faixa }, select: { inicio_em: true, fim_em: true } }),
+    cd_cliente ? db.agendamento.findMany({ where: { cd_cliente, status: { not: 'CANCELADO' }, ...faixa }, select: { inicio_em: true, fim_em: true } }) : Promise.resolve([]),
   ]);
   const horarios = calcularHorarios({ data, funcionamento, jornadas, ocupados, bloqueios, compromissos, duracao: vinculo.servico.duracao_minutos,
     intervalo: config.intervalo_atendimentos_minutos, antecedencia: config.antecedencia_agendamento_minutos });
@@ -79,23 +79,29 @@ function criarAgendamentoService(db = prisma) {
     },
     async agendar(dados, cd_cliente, contexto = {}) {
       const consulta = validarConsulta(dados);
+      const visitante = contexto.visitante === true;
+      const nome = typeof dados.nome === 'string' ? dados.nome.trim() : '';
+      if (visitante && (nome.length < 3 || nome.length > 150)) throw erro(400, 'Informe seu nome entre 3 e 150 caracteres.');
+      if (!visitante && (!Number.isSafeInteger(cd_cliente) || cd_cliente <= 0)) throw erro(403, 'Seu cadastro de cliente não está disponível.');
       if (typeof dados.hora !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dados.hora)) throw erro(400, 'Selecione um horário disponível.');
       return db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(71001, ${new Date(`${consulta.data}T12:00:00Z`).getUTCDay()}::integer)`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(72001, ${consulta.cd_profissional}::integer)`;
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(72002, ${cd_cliente}::integer)`;
+        if (!visitante) await tx.$executeRaw`SELECT pg_advisory_xact_lock(72002, ${cd_cliente}::integer)`;
         const { horarios, servico, config } = await disponibilidade(tx, consulta, cd_cliente);
         if (!horarios.includes(dados.hora)) throw erro(409, 'Este horário não está mais disponível. Escolha outro horário.');
-        const cliente = await tx.cliente.findUnique({ where: { cd_cliente } });
+        const cliente = visitante
+          ? await tx.cliente.create({ data: { nome_completo: nome, telefone_contato: '' } })
+          : await tx.cliente.findUnique({ where: { cd_cliente } });
         if (!cliente) throw erro(403, 'Seu cadastro de cliente não está disponível.');
         const inicio_em = new Date(`${consulta.data}T${dados.hora}:00-03:00`);
         const registro = await tx.agendamento.create({ data: {
-          referencia_publica: randomBytes(12).toString('hex'), cd_cliente, cd_profissional: consulta.cd_profissional, cd_servico: consulta.cd_servico,
+          referencia_publica: randomBytes(12).toString('hex'), cd_cliente: cliente.cd_cliente, cd_profissional: consulta.cd_profissional, cd_servico: consulta.cd_servico,
           inicio_em, fim_em: new Date(inicio_em.getTime() + servico.duracao_minutos * 60000),
           preco_registrado: servico.preco, duracao_registrada: servico.duracao_minutos,
           nome_cliente_reserva: cliente.nome_completo, telefone_reserva: cliente.telefone_contato,
           origem: contexto.cd_usuario ? 'INTERNO' : 'ONLINE', status: config.confirmacao_automatica ? 'CONFIRMADO' : 'PENDENTE',
-        }, select: { cd_agendamento: true, inicio_em: true, status: true } });
+        }, select: { cd_agendamento: true, referencia_publica: true, inicio_em: true, status: true } });
         if (contexto.cd_usuario) await tx.auditoria.create({ data: { cd_usuario: contexto.cd_usuario, operacao: 'CRIAR', entidade: 'agendamento', cd_registro: registro.cd_agendamento, valor_novo: { status: registro.status, origem: 'INTERNO' } } });
         return registro;
       }, { timeout: 30000 });

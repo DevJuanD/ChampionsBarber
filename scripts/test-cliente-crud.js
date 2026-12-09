@@ -27,7 +27,7 @@ async function main() {
       assert.equal(editado.dados.nome_completo, 'Cliente alterado');
       const auth = criarAuthService({ usuario: tx.usuario, sessaoUsuario: tx.sessaoUsuario, $transaction: async (executar) => executar(tx) });
       etapa = 'login com telefone alterado';
-      const login = await auth.entrar({ telefone: novoTelefone, senha: novoTelefone });
+      const login = await auth.entrar({ telefone: novoTelefone, senha: telefone });
       etapa = 'exclusão';
       const excluido = resposta();
       await excluirCliente({ params: { id } }, excluido, falhar);
@@ -35,7 +35,7 @@ async function main() {
       assert.equal(await tx.cliente.findUnique({ where: { cd_cliente: id } }), null);
       await assert.rejects(auth.autenticar(login.token), { status: 401 });
       assert.equal((await tx.usuario.findUnique({ where: { cd_usuario: criado.dados.cd_usuario } })).status, 'INATIVO');
-      console.log('OK: cadastro, edição, senha inicial atualizada, exclusão e acesso revogado.');
+      console.log('OK: cadastro, edição com senha preservada, exclusão e acesso revogado.');
       throw rollback;
     }, { timeout: 60000 });
   } catch (error) { if (error !== rollback) throw error; }

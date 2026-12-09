@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { consultarApi } from './api';
 import NovoAgendamentoEquipe from './NovoAgendamentoEquipe';
+import AgendaImpressao from './AgendaImpressao';
 
 const nomesStatus = { PENDENTE: 'Aguardando confirmação', CONFIRMADO: 'Confirmado', CONCLUIDO: 'Concluído', CANCELADO: 'Cancelado', NAO_COMPARECEU: 'Não compareceu' };
 const hora = (data) => new Date(data).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
@@ -22,6 +23,11 @@ export default function AgendaEquipe({ usuario }) {
   const [motivo, setMotivo] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [preparandoPdf, setPreparandoPdf] = useState(false);
+  const [impressao, setImpressao] = useState(null);
+  const [erroImpressao, setErroImpressao] = useState('');
+  const botaoImprimir = useRef(null);
+  const fecharImpressao = useCallback(() => { setImpressao(null); botaoImprimir.current?.focus(); }, []);
   const dialogo = useRef(null);
   const ultimoBotao = useRef(null);
   const botaoNovo = useRef(null);
@@ -44,6 +50,15 @@ export default function AgendaEquipe({ usuario }) {
   function mudarDia(diferenca) {
     const dia = new Date(`${data || hoje()}T12:00:00Z`); dia.setUTCDate(dia.getUTCDate() + diferenca); setData(dia.toISOString().slice(0, 10)); setPagina(1);
   }
+  async function imprimirAgenda() {
+    if (preparandoPdf || impressao) return;
+    setPreparandoPdf(true); setErroImpressao('');
+    try {
+      const reservas = await consultarApi(`/agenda/impressao?data=${data}&cd_profissional=${profissional}&status=${status}`);
+      setImpressao({ ...reservas, data, profissional: profissional ? equipe.find(item => item.cd_profissional === Number(profissional))?.nome || 'Profissional selecionado' : equipe.length === 1 ? equipe[0].nome : 'Todos os profissionais', status: nomesStatus[status] || 'Todas as situações', emitidoEm: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) });
+    } catch (error) { setErroImpressao(error.message); }
+    finally { setPreparandoPdf(false); }
+  }
   function abrirAcao(item, destino, botao) { ultimoBotao.current = botao; setMotivo(''); setErroAcao(''); setAcao({ item, destino }); }
   function fecharAcao() { dialogo.current?.close(); setAcao(null); ultimoBotao.current?.focus(); }
   async function aplicarAcao(event) {
@@ -57,7 +72,9 @@ export default function AgendaEquipe({ usuario }) {
   }
 
   return <section className="painel-cartao" aria-labelledby="titulo-agenda">
-    <div className="painel-modulo-cabecalho"><div><h2 id="titulo-agenda">Agenda do dia</h2><p>Acompanhe os atendimentos e abra uma reserva para ver os detalhes.</p></div>{podeCriar && <button className="botao" ref={botaoNovo} type="button" disabled={salvando} onClick={() => { setFormulario(true); setSucesso(''); }}>Novo agendamento</button>}</div>
+    <div className="painel-modulo-cabecalho"><div><h2 id="titulo-agenda">Agenda do dia</h2><p>Acompanhe os atendimentos e abra uma reserva para ver os detalhes.</p></div><div className="agenda-cabecalho-acoes"><button ref={botaoImprimir} type="button" disabled={carregando || salvando || preparandoPdf || Boolean(impressao) || Boolean(erro)} onClick={imprimirAgenda}>{preparandoPdf ? 'Preparando…' : 'Imprimir / PDF'}</button>{podeCriar && <button className="botao" ref={botaoNovo} type="button" disabled={salvando} onClick={() => { setFormulario(true); setSucesso(''); }}>Novo agendamento</button>}</div></div>
+    {erroImpressao && <p className="erro-formulario" role="alert">{erroImpressao}</p>}
+    {impressao && <AgendaImpressao dados={impressao} aoFechar={fecharImpressao} />}
     {sucesso && <p className="clientes-sucesso" role="status">{sucesso}</p>}
     {formulario && podeCriar && <NovoAgendamentoEquipe profissionais={!admin && gestao === 'PROPRIOS' ? equipe.filter((item) => item.cd_profissional === usuario.cd_profissional) : equipe} dataInicial={data} aoCancelar={() => { setFormulario(false); botaoNovo.current?.focus(); }} aoSalvar={(dia) => { setFormulario(false); setData(dia); setPagina(1); setProfissional(''); setStatus(''); setSucesso('Agendamento cadastrado.'); setTentativa((valor) => valor + 1); botaoNovo.current?.focus(); }} />}
     <div className="agenda-filtros">
@@ -69,7 +86,7 @@ export default function AgendaEquipe({ usuario }) {
       <p className="horarios-resultado" role="status">{resultado.total} {resultado.total === 1 ? 'atendimento encontrado' : 'atendimentos encontrados'}</p>
       {!resultado.agendamentos.length ? <div className="horarios-vazio"><strong>Nenhum atendimento nesta consulta</strong><p>Escolha outro dia ou ajuste os filtros.</p></div> : <div className="agenda-atendimentos">{resultado.agendamentos.map((item) => <details key={item.cd_agendamento} className="agenda-atendimento">
         <summary><span className="agenda-hora"><strong>{hora(item.inicio_em)}</strong><small>até {hora(item.fim_em)}</small></span><span className="agenda-cliente"><strong>{item.nome_cliente_reserva}</strong><small>{item.servico.nome} · {item.profissional.nome}</small></span><span className={`agenda-situacao situacao-${item.status.toLowerCase()}`}>{nomesStatus[item.status] || item.status}</span><span className="agenda-abrir" aria-hidden="true">⌄</span></summary>
-        <div className="agenda-detalhes"><dl><div><dt>Telefone</dt><dd><a href={`tel:${item.telefone_reserva}`}>{item.telefone_reserva}</a></dd></div><div><dt>Valor</dt><dd>{Number(item.preco_registrado).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</dd></div><div><dt>Duração</dt><dd>{item.duracao_registrada} minutos</dd></div>{item.motivo_cancelamento && <div><dt>Motivo do cancelamento</dt><dd>{item.motivo_cancelamento}</dd></div>}</dl>
+        <div className="agenda-detalhes"><dl><div><dt>Telefone</dt><dd>{item.telefone_reserva ? <a href={`tel:${item.telefone_reserva}`}>{item.telefone_reserva}</a> : 'Não informado'}</dd></div><div><dt>Valor</dt><dd>{Number(item.preco_registrado).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</dd></div><div><dt>Duração</dt><dd>{item.duracao_registrada} minutos</dd></div>{item.motivo_cancelamento && <div><dt>Motivo do cancelamento</dt><dd>{item.motivo_cancelamento}</dd></div>}</dl>
           {podeGerir(item) && <div className="agenda-acoes">
             {(admin || usuario.permissoes.pode_atualizar_status) && item.status === 'PENDENTE' && <button type="button" disabled={salvando} onClick={(event) => abrirAcao(item, 'CONFIRMADO', event.currentTarget)}>Confirmar atendimento</button>}
             {(admin || usuario.permissoes.pode_atualizar_status) && item.status === 'CONFIRMADO' && <><button type="button" disabled={salvando || new Date(item.fim_em) > new Date()} onClick={(event) => abrirAcao(item, 'CONCLUIDO', event.currentTarget)}>Concluir atendimento</button><button type="button" disabled={salvando || new Date(item.inicio_em) > new Date()} onClick={(event) => abrirAcao(item, 'NAO_COMPARECEU', event.currentTarget)}>Registrar falta</button></>}

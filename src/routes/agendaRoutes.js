@@ -17,6 +17,7 @@ function exigirCriacao(req, res, next) {
 }
 router.use(protegerEscrita, exigirSessao, (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 router.get('/', async (req, res) => { res.json(await agenda.listar(req.query, req.usuario)); });
+router.get('/impressao', async (req, res) => { res.json(await agenda.listar(req.query, req.usuario, { impressao: true })); });
 router.get('/opcoes', async (req, res) => {
   const escopo = escopoAgenda(req.usuario);
   res.json(await prisma.profissional.findMany({ where: escopo, select: { cd_profissional: true, nome: true, ativo: true,

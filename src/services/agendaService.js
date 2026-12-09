@@ -16,7 +16,7 @@ function validarData(data) {
 
 function criarAgendaService(db = prisma) {
   return {
-    async listar(query, usuario) {
+    async listar(query, usuario, { impressao = false } = {}) {
       const escopo = escopoAgenda(usuario);
       validarData(query.data);
       const pagina = Number(query.pagina || 1);
@@ -29,9 +29,9 @@ function criarAgendaService(db = prisma) {
         db.agendamento.count({ where }),
         db.agendamento.findMany({ where, select: { cd_agendamento: true, cd_profissional: true, nome_cliente_reserva: true, telefone_reserva: true,
           inicio_em: true, fim_em: true, status: true, preco_registrado: true, duracao_registrada: true, modalidade: true, motivo_cancelamento: true,
-          servico: { select: { nome: true } }, profissional: { select: { nome: true } } }, orderBy: [{ inicio_em: 'asc' }, { cd_agendamento: 'asc' }], skip: (pagina - 1) * 10, take: 10 }),
+          servico: { select: { nome: true } }, profissional: { select: { nome: true } } }, orderBy: [{ inicio_em: 'asc' }, { cd_agendamento: 'asc' }], ...(impressao ? {} : { skip: (pagina - 1) * 10, take: 10 }) }),
       ]);
-      return { total, agendamentos, paginas: Math.max(1, Math.ceil(total / 10)) };
+      return { total, agendamentos, paginas: impressao ? 1 : Math.max(1, Math.ceil(total / 10)) };
     },
     async alterarStatus(id, dados, usuario) {
       const cd_agendamento = Number(id);
